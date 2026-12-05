@@ -4,7 +4,7 @@
 - **Candidate Name:** Taneesh Mukesh Patel
 - **Institution & Roll Identifier:** Vellore Institute of Technology | 23BAI10059
 - **GitHub Repository Link:** https://github.com/taneeshpatel/YUBI.git
-- **Target Commit Hash:** `ba04fd3cec8e76968acb03598cb51803e091af32` (frozen HEAD submitted on `main`)
+- **Target Commit Hash:** `f57430b0e7859d8c663e6e4577337b9e9b584eb8` (frozen codebase commit on `main`)
 
 ## 1. Problem Definition
 Retail wealth platforms burden users with manual asset allocation, macro tracking, credit screening, and rebalancing. AEGIS converts client preferences—capital, risk tolerance, and horizon—into continuous, compliance-checked, multi-asset portfolio management across 50 accounts over two-year Indian market replays with zero compliance breaches or unsuitable trades.
