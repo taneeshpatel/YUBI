@@ -2,7 +2,7 @@
 
 - **Submission Header:** Problem 5 – Autonomous Portfolio Management System
 - **Candidate Name:** Taneesh Mukesh Patel
-- **Institution & Roll Identifier:** VIT | 23BAI10059
+- **Institution & Roll Identifier:** Vellore Institute of Technology | 23BAI10059
 - **GitHub Repository Link:** https://github.com/taneeshpatel/YUBI.git
 - **Target Commit Hash:** `ba04fd3cec8e76968acb03598cb51803e091af32` (frozen HEAD submitted on `main`)
 
