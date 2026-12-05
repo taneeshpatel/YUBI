@@ -278,6 +278,46 @@ class AdversarialAttacks(unittest.TestCase):
                 else:
                     os.environ["AEGIS_REPLAY_END"] = prev_e
 
+    def test_new_user_signup_on_live_exhausted_calendar_invests_immediately(self):
+        import os, sqlite3
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "portal.sqlite"
+            prev_s, prev_e = os.environ.get("AEGIS_REPLAY_START"), os.environ.get("AEGIS_REPLAY_END")
+            os.environ["AEGIS_REPLAY_START"] = "2024-01-01"
+            os.environ["AEGIS_REPLAY_END"] = "2024-06-28"
+            try:
+                mkt = sample_market(end=date(2024, 6, 28))
+                with patch("aegis.web.sample_market", return_value=mkt):
+                    app = create_app(db_path, admin_password="admin-secret-pw-123", market_mode="sample")
+                with TestClient(app) as client:
+                    adm = client.post("/api/v1/login", json={"username": "admin", "password": "admin-secret-pw-123"}).json()
+                    hadm = {"authorization": f"Bearer {adm['token']}"}
+                    with sqlite3.connect(db_path) as conn:
+                        total = client.get("/api/v1/simulations", headers=hadm).json()["total"]
+                        conn.execute("UPDATE clock SET next_step=?", (total,))
+                    conn.close()
+                    u = client.post("/api/v1/clients", json={
+                        "username": "brand_new_u", "password": "strongpassword9",
+                        "capital_paise": 15000000, "target": 0.08, "tolerance": "high",
+                        "horizon_months": 36, "liquidity": 0.05, "loss_capacity": 0.35, "confirmed": True,
+                    })
+                    self.assertEqual(u.status_code, 201)
+                    self.assertEqual(u.json()["start"], "2024-01-01")
+                    tok = client.post("/api/v1/login", json={"username": "brand_new_u", "password": "strongpassword9"}).json()["token"]
+                    hu = {"authorization": f"Bearer {tok}"}
+                    port = client.get(f"/api/v1/portfolios/{u.json()['account']}", headers=hu).json()
+                    self.assertTrue(len(port["holdings"]) > 0, "New signup should immediately hold assets")
+                    self.assertTrue(len(port["orders"]) > 0)
+            finally:
+                if prev_s is None:
+                    os.environ.pop("AEGIS_REPLAY_START", None)
+                else:
+                    os.environ["AEGIS_REPLAY_START"] = prev_s
+                if prev_e is None:
+                    os.environ.pop("AEGIS_REPLAY_END", None)
+                else:
+                    os.environ["AEGIS_REPLAY_END"] = prev_e
+
 
 if __name__ == "__main__":
     unittest.main()

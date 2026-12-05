@@ -78,6 +78,8 @@ def create_app(path=None,admin_password=None,market_mode=None):
     replay_end = date.fromisoformat(os.environ.get("AEGIS_REPLAY_END","2025-12-31"))
     calendar = {s.day:s for s in market.stream() if s.day>=replay_start}
     days = [s for day,s in calendar.items() if day<=replay_end]
+    calendar_has_post_days = bool(calendar and days and max(calendar) > days[-1].day)
+    backfill_new = os.environ.get("AEGIS_PORTAL_BACKFILL","").lower() in ("1","true","yes") or (len(days) >= 30 and not calendar_has_post_days)
     failed = None
     attempts = defaultdict(deque)
     def connection():
@@ -105,6 +107,9 @@ def create_app(path=None,admin_password=None,market_mode=None):
         if not l.db.execute("SELECT 1 FROM accounts LIMIT 1").fetchone():
             for m in profiles():
                 l.open(m)
+        if clock(l) >= len(days) and backfill_new:
+            for (aid,) in l.db.execute("SELECT id FROM accounts WHERE id NOT LIKE 'AC-%' ORDER BY id").fetchall():
+                repair_uninvested(l,aid)
         l.close()
         yield
         stop.set()
@@ -162,6 +167,38 @@ def create_app(path=None,admin_password=None,market_mode=None):
         last = last_session(l,account)
         return calendar[max(current(l).day,last)] if last else current(l)
 
+    def effective_start(idx):
+        if idx >= len(days) and backfill_new:
+            return days[0].day
+        return days[min(idx,len(days)-1)].day
+
+    def repair_uninvested(l,account):
+        state,old = l.get(account)
+        if not old.feasible or state.paused or state.cash <= 0:
+            return
+        if not (clock(l) >= len(days) and backfill_new):
+            return
+        if l.db.execute("SELECT 1 FROM events WHERE account=? AND kind='fill'",(account,)).fetchone():
+            return
+        last = last_session(l,account)
+        if old.start < days[-1].day and (last is None or last < days[-1].day):
+            return
+        start_d = days[0].day
+        if old.end <= start_d:
+            return
+        fixed = compile_mandate(
+            account,old.capital,old.target,old.tolerance,old.horizon,start_d,
+            liquidity=old.cash_floor,capacity=old.loss_capacity,confirmed=True,allowed=old.allowed,version=old.version,
+        )
+        if not fixed.feasible:
+            return
+        with l.transaction():
+            l.db.execute("UPDATE accounts SET mandate=? WHERE id=?",(canonical(fixed),account))
+            l.db.execute("DELETE FROM snapshots WHERE account=?",(account,))
+            l.db.execute("DELETE FROM traces WHERE account=?",(account,))
+            l.db.execute("DELETE FROM approvals WHERE account=? AND status='pending'",(account,))
+            initial_allocation(l,account)
+
     def initial_allocation(l,account):
         state,m = l.get(account)
         if not m.feasible or state.paused or state.cash<=0:
@@ -172,10 +209,13 @@ def create_app(path=None,admin_password=None,market_mode=None):
         last = last_session(l,account)
         post_replay = clock(l) >= len(days)
         # A decision and a later executable quote are distinct even after the shared replay ends.
-        sessions = [s for d,s in calendar.items() if d>=max(current(l).day,m.start)
-                    and (last is None or d>last) and d<m.end]
-        if not post_replay:
-            sessions = sessions[:2]
+        if post_replay and m.start < days[-1].day:
+            sessions = [s for s in days if s.day >= m.start and (last is None or s.day > last) and s.day < m.end]
+        else:
+            sessions = [s for d,s in calendar.items() if d>=max(current(l).day,m.start)
+                        and (last is None or d>last) and d<m.end]
+            if not post_replay:
+                sessions = sessions[:2]
         prev = last
         for snap in sessions:
             ctx = macro(snap,releases,news_events)
@@ -240,7 +280,7 @@ def create_app(path=None,admin_password=None,market_mode=None):
                 raise HTTPException(409,"Username already taken")
             idx = clock(l)
             account = "U-"+secrets.token_hex(6)
-            start_day = days[min(idx,len(days)-1)].day
+            start_day = effective_start(idx)
             m = make_mandate(body,account,start_day)
             l.open(m)
             salt = secrets.token_hex(16)
@@ -267,7 +307,7 @@ def create_app(path=None,admin_password=None,market_mode=None):
                 return l.get(prior[0])[1]
             account = "U-"+secrets.token_hex(6)
             idx = clock(l)
-            day = days[min(idx,len(days)-1)].day
+            day = effective_start(idx)
             m = make_mandate(body,account,day)
             l.open(m)
             l.db.execute("INSERT INTO owners VALUES(?,?,?,?)",(account,user["name"],label,body.request_key))
@@ -299,7 +339,14 @@ def create_app(path=None,admin_password=None,market_mode=None):
             state,old = l.get(account)
             if old.capital!=body.capital_paise:
                 raise HTTPException(422,"Use a cash flow to change capital")
-            day = max(old.start,account_market(l,account).day)
+            has_fills = bool(l.db.execute("SELECT 1 FROM events WHERE account=? AND kind='fill'",(account,)).fetchone())
+            if not has_fills and clock(l) >= len(days) and backfill_new:
+                day = effective_start(clock(l))
+                l.db.execute("DELETE FROM snapshots WHERE account=?",(account,))
+                l.db.execute("DELETE FROM traces WHERE account=?",(account,))
+                l.db.execute("DELETE FROM approvals WHERE account=? AND status='pending'",(account,))
+            else:
+                day = max(old.start,account_market(l,account).day)
             new = make_mandate(body,account,day,old.version+1)
             l.db.execute("UPDATE accounts SET mandate=? WHERE id=?",(canonical(new),account))
             l._record(state,"policy-"+str(new.version),day,"mandate",{"old":old,"new":new},[])
@@ -309,6 +356,7 @@ def create_app(path=None,admin_password=None,market_mode=None):
     @app.post("/api/v1/portfolios/{account}/allocate")
     async def allocate_cash(account:str,user=Depends(identity),l=Depends(session_db)):
         access(user,account,l)
+        repair_uninvested(l,account)
         with l.transaction():
             state,m = l.get(account)
             if not m.feasible or state.paused:
