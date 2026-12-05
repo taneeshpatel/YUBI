@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+runs/
+data/private/
+node_modules/
+.env
+yubi-challenge-5/

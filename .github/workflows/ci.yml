@@ -1,0 +1,35 @@
+name: AEGIS CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Python dependencies
+        run: pip install --no-cache-dir -r requirements.txt
+      - name: Build and type-check React frontend
+        run: npm --prefix frontend install && npm --prefix frontend run build
+      - name: Compile & security sanity check
+        run: python -m compileall -q aegis tests benchmarks scripts
+      - name: Run full unit, invariant & adversarial test suite
+        run: python -m unittest discover -v
+      - name: Offline sample end-to-end replay (< 3 min gate)
+        run: python -m aegis.replay --market synthetic --output runs/ci_sample
+      - name: Container build and smoke health check
+        run: |
+          docker build -t aegis-portal:ci .
+          docker run -d --name aegis-ci -p 127.0.0.1:8765:8765 aegis-portal:ci
+          sleep 4
+          curl -fsS http://127.0.0.1:8765/health
+          curl -fsS http://127.0.0.1:8765/metrics | grep -q aegis_accounts_total
+          docker rm -f aegis-ci

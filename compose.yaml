@@ -1,0 +1,17 @@
+services:
+  portal:
+    build: .
+    ports:
+      - "127.0.0.1:8765:8765"
+    environment:
+      AEGIS_MARKET: auto
+      AEGIS_REPLAY_START: "2025-01-01"
+      AEGIS_REPLAY_END: "2026-12-04"
+    volumes:
+      - ./runs:/app/runs
+      - ./data/private:/app/data/private:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

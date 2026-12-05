@@ -1,0 +1,8 @@
+{
+  "name": "aegis-portal",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {"build": "tsc --noEmit && esbuild src/main.tsx --bundle --minify --legal-comments=eof --outfile=../aegis/static/app.js"},
+  "dependencies": {"react": "19.2.0", "react-dom": "19.2.0"},
+  "devDependencies": {"@types/react": "19.2.2", "@types/react-dom": "19.2.2", "esbuild": "0.25.12", "typescript": "5.9.3"}
+}
