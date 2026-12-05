@@ -318,6 +318,27 @@ class AdversarialAttacks(unittest.TestCase):
                 else:
                     os.environ["AEGIS_REPLAY_END"] = prev_e
 
+    def test_quick_signup_and_presets_without_target(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app = create_app(Path(tmp) / "portal.sqlite", admin_password="admin-secret-pw-123", market_mode="sample")
+            with TestClient(app) as client:
+                u = client.post("/api/v1/clients", json={
+                    "username": "quick_user", "password": "strongpassword9",
+                })
+                self.assertEqual(u.status_code, 201, u.text)
+                self.assertTrue(u.json()["feasible"])
+                tok = client.post("/api/v1/login", json={"username": "quick_user", "password": "strongpassword9"}).json()["token"]
+                hu = {"authorization": f"Bearer {tok}"}
+                presets = [
+                    ("req-growth-1", {"capital_paise": 15000000, "tolerance": "high", "horizon_months": 60, "liquidity": 0.05, "loss_capacity": 0.40}),
+                    ("req-cons-001", {"capital_paise": 15000000, "tolerance": "low", "horizon_months": 36, "liquidity": 0.10, "loss_capacity": 0.15}),
+                    ("req-short-01", {"capital_paise": 10000000, "tolerance": "low", "horizon_months": 12, "liquidity": 0.15, "loss_capacity": 0.10}),
+                ]
+                for rk, body in presets:
+                    acc = client.post("/api/v1/accounts", headers=hu, json={**body, "request_key": rk})
+                    self.assertEqual(acc.status_code, 201, acc.text)
+                    self.assertTrue(acc.json()["feasible"])
+
 
 if __name__ == "__main__":
     unittest.main()

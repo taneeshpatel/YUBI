@@ -2,7 +2,7 @@
 
 **VIT x Yubi Engineering Campus Challenge — Problem 5: Autonomous Portfolio Management System**
 
-**AEGIS** translates four simple client inputs (**investment amount**, **target annual return**, **risk tolerance**, **investment horizon**) into continuous, compliance-checked, multi-asset portfolio management across Indian equities, ETFs, AMFI mutual funds, sovereign G-Secs, corporate bonds, and cash.
+**AEGIS** translates simple client preferences (**investment amount**, **strategy preset / risk tolerance**, **investment horizon**, and optional risk limits) into continuous, compliance-checked, multi-asset portfolio management across Indian equities, ETFs, AMFI mutual funds, sovereign G-Secs, corporate bonds, and cash.
 
 ---
 
@@ -38,7 +38,7 @@ YUBI/
 ├── Makefile                   # One-command run, test, train, benchmarks, and backup targets
 ├── aegis/                     # Modular core package (domain, data, 7 agents, gateway, ledger, web API)
 ├── frontend/                  # React + TypeScript portal source (compiled to aegis/static/app.js)
-├── tests/                     # 41 automated unit, contract, invariant, adversarial & ML tests
+├── tests/                     # 42 automated unit, contract, invariant, adversarial & ML tests
 ├── models/agent2_v1/          # Trained lgbm-xgb-mqvlv-v3 weights, metrics.json & MODEL_CARD.md
 ├── benchmarks/                # Reproducible baseline, ablation, stress & 10x scaling scripts/reports
 ├── scripts/                   # Fundamentals fetcher & SQLite backup/restore verification drill
@@ -72,7 +72,7 @@ See [ARCHITECTURE_AND_CONTRACTS.md](docs/ARCHITECTURE_AND_CONTRACTS.md) and [DAT
 
 ## Commands & Verification
 
-- `python -m unittest discover -v` (`make test`) — Runs all `41` unit, invariant, adversarial (`test_17`), ML/point-in-time (`test_18`), and regression (`test_19`) tests (`test_18`'s private real-bundle test skips automatically when `data/private/` is absent).
+- `python -m unittest discover -v` (`make test`) — Runs all `42` unit, invariant, adversarial (`test_17`), ML/point-in-time (`test_18`), and regression (`test_19`) tests (`test_18`'s private real-bundle test skips automatically when `data/private/` is absent).
 - `python -m aegis.replay --market synthetic --output runs/sample` (`make run`) — Offline 50-account, 523-session replay (`< 3 min` gate).
 - `python -m benchmarks.run_benchmarks` (`make benchmarks`) — Baselines, ablations, synthetic stress scenarios, and 50-to-500 account scaling profile.
 - `python -m scripts.backup_restore_drill` (`make backup`) — Online SQLite backup/restore SHA-256 and audit parity verification.

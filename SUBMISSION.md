@@ -7,15 +7,15 @@
 - **Target Commit Hash:** `ba04fd3cec8e76968acb03598cb51803e091af32` (frozen HEAD submitted on `main`)
 
 ## 1. Problem Definition
-Retail wealth platforms burden users with manual asset allocation, macro tracking, credit screening, and rebalancing. AEGIS converts four inputs—capital, annual target return, risk tolerance, and horizon—into continuous, compliance-checked, multi-asset portfolio management across 50 heterogeneous accounts over two-year Indian market replays, guaranteeing zero compliance breaches or unsuitable trades.
+Retail wealth platforms burden users with manual asset allocation, macro tracking, credit screening, and rebalancing. AEGIS converts client preferences—capital, risk tolerance, and horizon—into continuous, compliance-checked, multi-asset portfolio management across 50 accounts over two-year Indian market replays with zero compliance breaches or unsuitable trades.
 
 ## 2. Solution Approach with Use Case
-1. **Onboarding (`aegis/mandates.py`):** Four inputs compile into versioned `Mandate` rules (equity, issuer, sector, credit `SOV >= AAA >= AA+ >= AA >= A+ >= A`, liquidity, loss-capacity, maturity caps). Above-ceiling targets fail explicitly (`feasible=False`) without silent risk escalation.
+1. **Onboarding (`aegis/mandates.py`):** Preferences compile into versioned `Mandate` rules (equity, issuer, sector, credit `SOV >= AAA >= AA+ >= AA >= A+ >= A`, liquidity, loss-capacity, maturity caps), auto-deriving a feasible benchmark without expected-interest clutter. Above-ceiling API targets fail explicitly (`feasible=False`).
 2. **Execution:** Seven agents manage NSE equities, ETFs, AMFI funds, G-Secs, and bonds (`2023-08-01..2026-12-04`, `32` instruments, `395` FRED releases, `39` BSE/GDELT events).
-3. **Trade-off Rationale:** Strict suitability caps prioritize capital safety over return chasing; tiered cash-deployment cooldowns (`0d/3d/10d`) prevent fee churn and idle cash traps.
+3. **Trade-off Rationale:** Strict suitability caps prioritize safety over return chasing; tiered cash-deployment cooldowns (`0d/3d/10d`) prevent churn.
 
 ## 3. User Interface Design
-Built in FastAPI, SQLite, and React/TypeScript (`frontend/src/main.tsx`), the Groww/Zerodha customer portal displays NAV, cost basis, day/total P&L, benchmark chart, allocation donut, holdings table, Research tab (`RSI-14`, `MACD`, `BB %B`, `SMA 50/200`, `P/E`, `P/B`, `ROE`, `D/E`), tradebook, agent traces, stress metrics, cash flows, and pause controls. Admin Overview shows all 50+ accounts, rejections, baseline comparisons, `/api/v1/audit`, and `/metrics`.
+Built in FastAPI, SQLite, and React/TypeScript (`frontend/src/main.tsx`), the Groww/Zerodha customer portal provides one-click presets (`Growth`, `Balanced`, `Conservative`, `Short-Term`), capital/horizon chips, and a centered `+ New Account` modal. Dashboards show NAV, cost basis, day/total P&L, benchmark chart, allocation donut, holdings, Research (`RSI-14`, `MACD`, `BB %B`, `SMA 50/200`, `P/E`, `P/B`, `ROE`, `D/E`), tradebook, agent traces, stress metrics, cash flows, and pause controls. Admin Overview shows all 50+ accounts, rejections, baselines, `/api/v1/audit`, and `/metrics`.
 
 ## 4. System Architecture & Technical Approach
 One shared market intelligence layer feeds isolated per-account SQLite double-entry ledgers (`aegis/workflow.py`):
@@ -26,7 +26,7 @@ One shared market intelligence layer feeds isolated per-account SQLite double-en
 - **Agents 3 & 4 (Surveillance & Recovery):** TWR vs MWR, persistence escalation (`observe/warn/investigate`), cooldown alerts, counterfactual hold-vs-rebalance, and `t -> t+1` execution.
 
 ## 5. Invariants, Concurrency & Edge Conditions
-**Agent 5** (`aegis/gateway.py`) is deterministic and fail-closed; models never write holdings. Proposals hash account version, mandate version, snapshot ID, quantity, and expiry. `Gateway.authorize()` enforces single pending reservation (`ORDER_RESERVED`); `Gateway.execute()` verifies `price > 0`, integer-paise cash, and `policy.violations()` under a SQLite transaction, rejecting cash races (`rejected:STALE_APPROVAL`) and returning `"duplicate"` idempotently. Passive breaches freeze worsening buys while permitting `reduces()` sells. Auth enforces `Bearer` tokens, case-insensitive signup uniqueness, and `429` throttling. All `41` unit/invariant/adversarial/ML/regression tests (`tests/`) pass.
+**Agent 5** (`aegis/gateway.py`) is deterministic and fail-closed; models never write holdings. Proposals hash account version, mandate version, snapshot ID, quantity, and expiry. `Gateway.authorize()` enforces single pending reservation (`ORDER_RESERVED`); `Gateway.execute()` verifies `price > 0`, integer-paise cash, and `policy.violations()` under a SQLite transaction, rejecting cash races (`rejected:STALE_APPROVAL`) and returning `"duplicate"` idempotently. Passive breaches freeze worsening buys while permitting `reduces()` sells. Auth enforces `Bearer` tokens, case-insensitive signup uniqueness, and `429` throttling. All `42` unit/invariant/adversarial/ML/regression tests (`tests/`) pass.
 
 ## 6. Empirical Benchmarks & Performance Metrics
 Measured on `Windows 11, Python 3.13.3, 20 vCPUs, Rf=6.5%` (`benchmarks/report.json`, repeat `run_sha256` match `True`):

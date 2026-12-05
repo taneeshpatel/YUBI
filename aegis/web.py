@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .audit import verify
-from .domain import canonical
+from .domain import Kind, canonical
 from .intelligence import forecasts,macro
 from .ledger import Ledger
 from .mandates import compile_mandate,profiles,planning_ceiling
@@ -35,13 +35,13 @@ class Credentials(BaseModel):
 
 
 class Preferences(BaseModel):
-    capital_paise: int = Field(ge=100,le=10**14)
-    target: float = Field(ge=0,le=1)
-    tolerance: Literal["low","balanced","high"]
-    horizon_months: int = Field(ge=1,le=480)
+    capital_paise: int = Field(default=15_000_000,ge=100,le=10**14)
+    target: float | None = Field(default=None,ge=0,le=1)
+    tolerance: Literal["low","balanced","high"] = "balanced"
+    horizon_months: int = Field(default=36,ge=1,le=480)
     liquidity: float = Field(default=.1,ge=0,le=1)
     loss_capacity: float = Field(default=.3,gt=0,le=1)
-    confirmed: bool
+    confirmed: bool = True
 
 
 class Signup(Credentials,Preferences):
@@ -49,7 +49,7 @@ class Signup(Credentials,Preferences):
 
 
 class NewAccount(Preferences):
-    label: str = Field(min_length=1,max_length=80)
+    label: str = Field(default="",max_length=80)
     request_key: str = Field(min_length=8,max_length=80)
 
 
@@ -297,9 +297,7 @@ def create_app(path=None,admin_password=None,market_mode=None):
 
     @app.post("/api/v1/accounts",status_code=201)
     async def add_account(body:NewAccount,user=Depends(identity),l=Depends(session_db)):
-        label = body.label.strip()
-        if not label:
-            raise HTTPException(422,"Enter an account name")
+        label = body.label.strip() or f"{body.tolerance.title()} Portfolio"
         with l.transaction():
             prior = l.db.execute("SELECT account FROM owners WHERE name=? AND request_key=?",
                                  (user["name"],body.request_key)).fetchone()
@@ -314,9 +312,18 @@ def create_app(path=None,admin_password=None,market_mode=None):
             initial_allocation(l,account)
         return m
 
+    def default_target(body):
+        eq = min({"low":.18,"balanced":.5,"high":.78}[body.tolerance],body.loss_capacity/.4,1-body.liquidity)
+        if body.horizon_months <= 12:
+            eq = min(eq,.15)
+        ceil = planning_ceiling(body.liquidity,eq,tuple(k.value for k in Kind))
+        base = {"low":.06,"balanced":.08,"high":.10}[body.tolerance]
+        return round(min(base,max(0.0,ceil-0.001)),4)
+
     def make_mandate(body,account,day,version=1):
         try:
-            return compile_mandate(account,body.capital_paise,body.target,body.tolerance,body.horizon_months,day,
+            target = default_target(body) if body.target is None else body.target
+            return compile_mandate(account,body.capital_paise,target,body.tolerance,body.horizon_months,day,
                 liquidity=body.liquidity,capacity=body.loss_capacity,confirmed=body.confirmed,version=version)
         except ValueError as exc:
             raise HTTPException(422,str(exc)) from exc

@@ -27,7 +27,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .period{font-size:13px;color:#9fc2b7}
 .period span{padding:0 12px;color:#00d09c}
 .signin{display:grid;align-items:center;padding:40px clamp(24px,7vw,96px);background:#fff}
-.signin>div{max-width:420px;width:100%;margin:auto}
+.signin>div{max-width:480px;width:100%;margin:auto}
 .signin h2{font-size:28px;font-weight:700;letter-spacing:-.03em;margin:.25em 0 .75em;color:#111827}
 .kicker{font-size:11px;text-transform:uppercase;letter-spacing:.1em;font-weight:700;color:#64748b;margin:0}
 .intro .kicker{color:#00d09c}
@@ -37,7 +37,29 @@ input,select{width:100%;color:#1e293b;border:1px solid #cbd5e1;border-radius:8px
 input:hover,select:hover{border-color:#94a3b8}
 .check{display:flex;align-items:center;gap:8px;font-weight:400;line-height:1.45;font-size:13px}
 .check input{width:auto}
-.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
+.field{display:grid;gap:6px}
+.field label{display:block;font-weight:600;font-size:13px;color:#334155}
+.fieldtop{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:24px;flex-wrap:wrap}
+.presets{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.signin .presets{grid-template-columns:repeat(2,1fr)}
+.preset{display:grid;gap:3px;text-align:left;padding:10px 11px;border-radius:9px;border:1px solid #cbd5e1;background:#f8fafc;color:#1e293b;font-weight:600;font-size:12.5px}
+.preset:hover{background:#f1f5f9;border-color:#94a3b8}
+.preset.active{background:#e7f8f3;border-color:#00b386;color:#0f5132;box-shadow:0 0 0 1px #00b386 inset}
+.preset small{font-weight:400;color:#64748b;font-size:11px}
+.preset.active small{color:#007558}
+.chiprow{display:flex;gap:5px;flex-wrap:wrap}
+.chip{background:#f1f5f9;color:#475569;border:1px solid #e2e8f0;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;line-height:1.4}
+.chip:hover{background:#e2e8f0;border-color:#cbd5e1}
+.chip.active{background:#e7f8f3;color:#007558;border-color:#00b386}
+.advbox{border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;background:#f8fafc}
+.advbox summary{cursor:pointer;font-size:12.5px;font-weight:600;color:#475569;user-select:none}
+.advbox[open] summary{margin-bottom:10px}
+.modalbg{position:fixed;inset:0;z-index:50;background:rgba(15,23,42,.48);backdrop-filter:blur(2px);display:grid;place-items:center;padding:16px;overflow-y:auto}
+.modalcard{width:100%;max-width:580px;box-shadow:0 20px 48px rgba(15,23,42,.2)}
+.iconbtn{background:#f8fafc;color:#475569;border:1px solid #e2e8f0;width:32px;height:32px;padding:0;display:grid;place-items:center;font-size:18px;line-height:1;border-radius:8px}
+.iconbtn:hover{background:#f1f5f9;color:#111827;border-color:#cbd5e1}
+.modalactions{display:flex;justify-content:flex-end;gap:10px;margin-top:4px}
 .link,.quiet{background:#fff;color:#1e293b;border:1px solid #d1d5db}
 .link:hover,.quiet:hover{background:#f8fafc;border-color:#94a3b8}
 .link{border:0;background:transparent;color:#009973;padding:10px 0;text-decoration:none}
@@ -144,5 +166,6 @@ dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums;color:#111827}
   .navmeta{display:none}
   .desk{padding:16px 12px 48px}
   .hero{grid-template-columns:1fr}
+  .presets,.signin .presets,.formgrid{grid-template-columns:1fr}
   .donutrow{flex-direction:column;align-items:stretch}
 }

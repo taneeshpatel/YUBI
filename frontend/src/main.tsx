@@ -134,10 +134,6 @@ function Auth({done}:{done:(s:Session)=>void}){
         error("Enter an investment amount of at least ₹1.");
         setBusy(false);return;
       }
-      if(f.get("confirmed")!=="on"){
-        error("Please tick the mandate confirmation box to proceed.");
-        setBusy(false);return;
-      }
     }
     const credentials={username:uname,password:pwd};
     try{
@@ -148,17 +144,73 @@ function Auth({done}:{done:(s:Session)=>void}){
   return <main className="entry"><aside><Brand/><div className="intro"><p className="kicker">Autonomous Indian Portfolio Desk</p><h1>Invest with<br/>guardrails.</h1><p>Seven specialized agents managing real NSE equities, ETFs, AMFI mutual funds, and BSE government bonds under strict mandate compliance.</p></div><div className="period">January 2025 <span>—</span> Today</div></aside><section className="signin"><div><p className="kicker">Client &amp; Advisor Portal</p><h2>{signup?"Open a simulated portfolio":"Sign in to Aegis"}</h2><form noValidate onSubmit={submit}><label>Username<input name="username" required minLength={3} maxLength={60} autoComplete="username" placeholder="e.g. taneesh_01 (no spaces)"/></label><label>Password<input name="password" type="password" required minLength={10} autoComplete={signup?"new-password":"current-password"} placeholder="Minimum 10 characters"/></label>{signup&&<Prefs/>}{err&&<p className="error" role="alert">{err}</p>}<button disabled={busy}>{busy?"Working…":signup?"Confirm & create portfolio":"Sign in"} <span>→</span></button></form><button className="link" onClick={()=>{setSignup(!signup);error("")}}>{signup?"Back to sign in":"Create a new simulated account"}</button></div></section></main>;
 }
 
-function preferences(f:FormData){return {capital_paise:Math.round(Number(f.get("amount"))*100),target:Number(f.get("target"))/100,tolerance:f.get("tolerance"),horizon_months:Number(f.get("horizon")),liquidity:Number(f.get("cash"))/100,loss_capacity:Number(f.get("capacity"))/100,confirmed:f.get("confirmed")==="on"}}
+function preferences(f:FormData){return {capital_paise:Math.round(Number(f.get("amount"))*100),tolerance:f.get("tolerance"),horizon_months:Number(f.get("horizon")),liquidity:Number(f.get("cash"))/100,loss_capacity:Number(f.get("capacity"))/100,confirmed:true}}
+
+const PRESETS=[
+  {id:"growth",name:"Growth",desc:"High risk · 60m",amount:150000,tolerance:"high",horizon:60,cash:5,capacity:40},
+  {id:"balanced",name:"Balanced",desc:"Medium risk · 36m",amount:150000,tolerance:"balanced",horizon:36,cash:5,capacity:25},
+  {id:"conservative",name:"Conservative",desc:"Low risk · 36m",amount:150000,tolerance:"low",horizon:36,cash:10,capacity:15},
+  {id:"short",name:"Short-Term",desc:"Safe · 12m",amount:100000,tolerance:"low",horizon:12,cash:15,capacity:10},
+];
 
 function Prefs({m}:{m?:Mandate}){
-  return <><div className="formgrid">
-    <label>Investment amount (₹)<input name="amount" type="number" min="1" step=".01" required defaultValue={m?m.capital/100:150000} readOnly={!!m}/></label>
-    <label>Annual target (%)<input name="target" type="number" min="0" max="100" step=".1" defaultValue={m?m.target*100:8} required/></label>
-    <label>Risk tolerance<select name="tolerance" defaultValue={m?.tolerance||"high"}><option>low</option><option>balanced</option><option>high</option></select></label>
-    <label>Horizon (months)<input name="horizon" type="number" min="1" max="480" defaultValue={m?.horizon||36} required/></label>
-    <label>Liquidity floor (%)<input name="cash" type="number" min="0" max="100" defaultValue={m?Math.round(m.cash_floor*100):5} required/></label>
-    <label>Loss capacity (%)<input name="capacity" type="number" min="1" max="100" defaultValue={m?Math.round(m.loss_capacity*100):35} required/></label>
-  </div><label className="check"><input name="confirmed" type="checkbox" required/>I confirm these limits and understand the target is an aspiration.</label></>;
+  const uid=React.useId();
+  const [preset,setPreset]=useState(m?"":"balanced");
+  const [amount,setAmount]=useState(m?m.capital/100:150000);
+  const [tolerance,setTolerance]=useState(m?.tolerance||"balanced");
+  const [horizon,setHorizon]=useState(m?.horizon||36);
+  const [cash,setCash]=useState(m?Math.round(m.cash_floor*100):5);
+  const [capacity,setCapacity]=useState(m?Math.round(m.loss_capacity*100):25);
+  function pick(p:typeof PRESETS[number]){
+    setPreset(p.id);
+    if(!m)setAmount(p.amount);
+    setTolerance(p.tolerance);
+    setHorizon(p.horizon);
+    setCash(p.cash);
+    setCapacity(p.capacity);
+  }
+  return <>
+    <div className="presets" role="group" aria-label="Portfolio presets">
+      {PRESETS.map(p=><button type="button" key={p.id} className={`preset ${preset===p.id?"active":""}`} onClick={()=>pick(p)}>
+        <span>{p.name}</span><small>{p.desc}</small>
+      </button>)}
+    </div>
+    <div className="field">
+      <div className="fieldtop">
+        <label htmlFor={uid+"amt"}>Investment amount (₹)</label>
+        {!m&&<div className="chiprow">
+          {[50000,150000,500000,1000000].map(v=><button type="button" key={v} className={`chip ${amount===v?"active":""}`} onClick={()=>setAmount(v)}>₹{v>=100000?(v/100000)+"L":(v/1000)+"k"}</button>)}
+        </div>}
+      </div>
+      <input id={uid+"amt"} name="amount" type="number" min="1" step=".01" required value={amount} onChange={e=>{setPreset("");setAmount(Number(e.target.value))}} readOnly={!!m}/>
+    </div>
+    <div className="formgrid">
+      <div className="field">
+        <div className="fieldtop"><label htmlFor={uid+"tol"}>Risk tolerance</label></div>
+        <select id={uid+"tol"} name="tolerance" value={tolerance} onChange={e=>{setPreset("");setTolerance(e.target.value)}}>
+          <option value="low">Low · Debt &amp; G-Sec tilted</option>
+          <option value="balanced">Balanced · Mixed Equity/Debt</option>
+          <option value="high">High · Equity &amp; ETF tilted</option>
+        </select>
+      </div>
+      <div className="field">
+        <div className="fieldtop">
+          <label htmlFor={uid+"hor"}>Horizon (months)</label>
+          <div className="chiprow">
+            {[12,36,60].map(v=><button type="button" key={v} className={`chip ${horizon===v?"active":""}`} onClick={()=>{setPreset("");setHorizon(v)}}>{v}m</button>)}
+          </div>
+        </div>
+        <input id={uid+"hor"} name="horizon" type="number" min="1" max="480" value={horizon} onChange={e=>{setPreset("");setHorizon(Number(e.target.value))}} required/>
+      </div>
+    </div>
+    <details className="advbox">
+      <summary>Risk &amp; cash limits · {cash}% cash floor · {capacity}% max drawdown</summary>
+      <div className="formgrid">
+        <label>Liquidity floor (%)<input name="cash" type="number" min="0" max="100" value={cash} onChange={e=>{setPreset("");setCash(Number(e.target.value))}} required/></label>
+        <label>Loss capacity (%)<input name="capacity" type="number" min="1" max="100" value={capacity} onChange={e=>{setPreset("");setCapacity(Number(e.target.value))}} required/></label>
+      </div>
+    </details>
+  </>;
 }
 
 function Workspace({s,logout}:{s:Session;logout:()=>void}){
@@ -210,23 +262,33 @@ function Workspace({s,logout}:{s:Session;logout:()=>void}){
       {notice&&<p className="notice" role="status">{notice}</p>}
       {err&&<p className="error" role="alert">{err}</p>}
 
-      {adding&&<section className="card" style={{marginBottom:16}}>
-        <div className="sectionhead"><h2>Open a new portfolio account</h2></div>
-        <form onSubmit={async e=>{
-          e.preventDefault();if(busy)return;const f=new FormData(e.currentTarget);setBusy(true);error("");
-          try{
-            const label=String(f.get("label")).trim();
-            const created=await api<{account:string;feasible:boolean}>("accounts",s.token,"POST",{...preferences(f),label,request_key:requestKey});
-            setIds(prev=>[{id:created.account,label},...prev.filter(x=>x.id!==created.account)]);
-            select(created.account);portfolio(null);setTab("Holdings");setEdit(false);setAdding(false);
-            setNotice(created.feasible?label+" account opened and invested.":label+" account created — lower target within ceiling to allocate.");
-          }catch(e){error((e as Error).message)}finally{setBusy(false)}
-        }}>
-          <label>Account name<input autoFocus name="label" required maxLength={80} placeholder="e.g. Growth Portfolio"/></label>
-          <Prefs/>
-          <div><button disabled={busy}>Open &amp; deploy portfolio</button> <button type="button" className="quiet" disabled={busy} onClick={()=>setAdding(false)}>Cancel</button></div>
-        </form>
-      </section>}
+      {adding&&<div className="modalbg" role="dialog" aria-modal="true" aria-labelledby="new-acct-title" onClick={e=>{if(e.target===e.currentTarget&&!busy)setAdding(false)}}>
+        <section className="card modalcard">
+          <div className="sectionhead">
+            <div><p className="kicker">New Portfolio</p><h2 id="new-acct-title">Open a portfolio account</h2></div>
+            <button type="button" className="iconbtn" aria-label="Close" disabled={busy} onClick={()=>setAdding(false)}>×</button>
+          </div>
+          <form onSubmit={async e=>{
+            e.preventDefault();if(busy)return;const f=new FormData(e.currentTarget);setBusy(true);error("");
+            try{
+              const raw=String(f.get("label")||"").trim();
+              const tol=String(f.get("tolerance")||"balanced");
+              const label=raw||(tol.charAt(0).toUpperCase()+tol.slice(1)+" #"+(ids.length+1));
+              const created=await api<{account:string;feasible:boolean}>("accounts",s.token,"POST",{...preferences(f),label,request_key:requestKey});
+              setIds(prev=>[{id:created.account,label},...prev.filter(x=>x.id!==created.account)]);
+              select(created.account);portfolio(null);setTab("Holdings");setEdit(false);setAdding(false);
+              setNotice(created.feasible?label+" account opened and invested.":label+" account created — review mandate limits to allocate.");
+            }catch(e){error((e as Error).message)}finally{setBusy(false)}
+          }}>
+            <label>Account name (optional)<input autoFocus name="label" maxLength={80} placeholder="Auto-named if left blank (e.g. Growth Portfolio)"/></label>
+            <Prefs/>
+            <div className="modalactions">
+              <button type="button" className="quiet" disabled={busy} onClick={()=>setAdding(false)}>Cancel</button>
+              <button disabled={busy}>{busy?"Deploying…":"Open & deploy portfolio →"}</button>
+            </div>
+          </form>
+        </section>
+      </div>}
 
       {sim&&<section className="clock">
         <span className="dot"/><strong>Market Close: {sim.day}</strong>
@@ -252,11 +314,11 @@ function Workspace({s,logout}:{s:Session;logout:()=>void}){
             <div>
               <h2>{p.mandate.feasible?(p.next_allocation_session?"Cash ready for deployment":"No remaining allocation sessions"):"Allocation paused — mandate review required"}</h2>
               <p className="muted" style={{margin:"6px 0 0"}}>{!p.mandate.feasible
-                ?`Your ${pct(p.mandate.target)} annual target exceeds the ${pct(p.planning_ceiling)} policy ceiling for this mandate.`
+                ?"Portfolio mandate limits need adjustment before allocation."
                 :!p.next_allocation_session?"There are no later market sessions available within this mandate. Cash is held at the latest valuation.":`${pct(p.cash/Math.max(1,p.value))} is currently in cash. Run agent allocation across available market sessions.`}</p>
             </div>
             {!p.mandate.feasible
-              ?<button onClick={()=>{setTab("Mandate & Funds");setEdit(true)}}>Review investment target</button>
+              ?<button onClick={()=>{setTab("Mandate & Funds");setEdit(true)}}>Review mandate limits</button>
               :<button disabled={busy||p.paused||p.cash<=0||!p.next_allocation_session} onClick={()=>act(async()=>{const result=await api<{invested:boolean}>("portfolios/"+id+"/allocate",s.token,"POST");setNotice(result.invested?"Allocation completed.":"Cash retained. Check Orders & Decisions.")})}>Allocate funds</button>}
           </section>}
 
@@ -284,9 +346,9 @@ function Workspace({s,logout}:{s:Session;logout:()=>void}){
             <span className="sub muted num">{p.value>0?((p.cash/p.value)*100).toFixed(1)+"%":"0%"} of portfolio</span>
           </div>
           <div className="kpi">
-            <p className="lbl">Target / Regime</p>
-            <strong className="num">{pct(p.mandate.target)} p.a.</strong>
-            <span className="sub muted">{p.traces[0]?.regime ? `Regime: ${p.traces[0].regime}` : p.mandate.tolerance + " risk"}</span>
+            <p className="lbl">Mandate / Regime</p>
+            <strong className="num" style={{textTransform:"capitalize"}}>{p.mandate.tolerance} risk · {p.mandate.horizon}m</strong>
+            <span className="sub muted">{p.traces[0]?.regime ? `Regime: ${p.traces[0].regime}` : `Cash floor ${pct(p.mandate.cash_floor)}`}</span>
           </div>
         </section>
 
@@ -456,14 +518,13 @@ function Workspace({s,logout}:{s:Session;logout:()=>void}){
           <section className="card">
             <div className="sectionhead"><h2>All Managed Accounts ({adminData.accounts.length})</h2><span className="tag">Fills: {adminData.audit.fills_checked} · Findings: {adminData.audit.findings.length}</span></div>
             <div className="tablewrap"><table>
-              <thead><tr><th>Account</th><th>Tolerance</th><th>Capital</th><th>Current NAV</th><th>Return</th><th>Target</th><th>Holdings</th><th>Fills</th><th>Alerts</th><th>Status</th></tr></thead>
+              <thead><tr><th>Account</th><th>Tolerance</th><th>Capital</th><th>Current NAV</th><th>Return</th><th>Holdings</th><th>Fills</th><th>Alerts</th><th>Status</th></tr></thead>
               <tbody>{adminData.accounts.map(a=><tr key={a.account} style={{cursor:"pointer"}} onClick={()=>{select(a.account);setTab("Holdings")}}>
                 <td><strong>{a.account}</strong></td>
                 <td><span className="tag">{a.tolerance}</span></td>
                 <td className="num">{inr(a.capital)}</td>
                 <td className="num"><strong>{inr(a.nav)}</strong></td>
                 <td className={`num ${a.return_pct>=0?"pos":"neg"}`}>{signedPct(a.return_pct)}</td>
-                <td className="num">{pct(a.target)}</td>
                 <td className="num">{a.holdings}</td>
                 <td className="num">{a.fills}</td>
                 <td className="num">{a.open_alerts}</td>
